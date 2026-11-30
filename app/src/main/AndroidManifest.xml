@@ -14,9 +14,6 @@
 
     <queries>
         <package android:name="com.mservice.momotransfer" />
-        <package android:name="com.viettel.viettelmoney" />
-        <package android:name="com.mbmobile" />
-        <package android:name="vn.com.techcombank.bb.app" />
     </queries>
 
     <application

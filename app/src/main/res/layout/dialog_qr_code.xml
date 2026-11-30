@@ -47,16 +47,33 @@
             android:adjustViewBounds="true"
             android:scaleType="fitCenter" />
 
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/btnClose"
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:background="@drawable/btn_blue"
-            android:paddingHorizontal="24dp"
-            android:text="Đóng"
-            android:textAllCaps="false"
-            android:textColor="@color/white" />
+            android:orientation="horizontal">
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnDownloadQr"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/btn_blue"
+                android:paddingHorizontal="20dp"
+                android:text="Tải ảnh"
+                android:textAllCaps="false"
+                android:textColor="@color/white" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnClose"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:background="@drawable/btn_blue"
+                android:paddingHorizontal="20dp"
+                android:text="Đóng"
+                android:textAllCaps="false"
+                android:textColor="@color/white" />
+        </LinearLayout>
 
     </LinearLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

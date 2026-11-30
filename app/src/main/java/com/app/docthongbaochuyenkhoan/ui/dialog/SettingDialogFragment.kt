@@ -645,6 +645,8 @@ class SettingDialogFragment : DialogFragment() {
             qrBinding.ivQrCode.setImageResource(drawableRes)
             qrBinding.iBtnClose.setOnClickListener { qrDialog.dismiss() }
             qrBinding.btnClose.setOnClickListener { qrDialog.dismiss() }
+            qrBinding.btnDownloadQr.setOnClickListener { saveQrImage(drawableRes, titleRes) }
+            qrBinding.btnDownloadQr.addClickAnimation()
             qrDialog.show()
         }
 
@@ -658,21 +660,55 @@ class SettingDialogFragment : DialogFragment() {
         b.cardBank.setOnClickListener {
             showQr("MB Bank", R.drawable.support_me_mbb)
         }
-        b.cardTechcombank.setOnClickListener {
-            showQr("Techcombank", R.drawable.support_me_tcb)
-        }
         b.cardMomo.setOnClickListener {
             copyAccount()
             openApp("com.mservice.momotransfer")
-        }
-        b.cardViettelPay.setOnClickListener {
-            copyAccount()
-            openApp("com.viettel.viettelmoney")
         }
         b.iBtnClose.setOnClickListener { dialog.dismiss() }
         b.btnClose.setOnClickListener { dialog.dismiss() }
 
         dialog.show()
+    }
+
+    private fun saveQrImage(drawableRes: Int, title: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            makeToast("Tính năng tải ảnh yêu cầu Android 10 trở lên.", false)
+            return
+        }
+        val context = requireContext().applicationContext
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                var uri: Uri? = null
+                runCatching {
+                    val safeTitle = title.replace(Regex("[^A-Za-z0-9]+"), "_").trim('_')
+                    val values = ContentValues().apply {
+                        put(MediaStore.Images.Media.DISPLAY_NAME, "QR_${safeTitle}_${System.currentTimeMillis()}.png")
+                        put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                        put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Doc thong bao chuyen khoan")
+                        put(MediaStore.Images.Media.IS_PENDING, 1)
+                    }
+                    uri = context.contentResolver.insert(
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        values
+                    ) ?: error("Không tạo được ảnh QR")
+                    val bitmap = BitmapFactory.decodeResource(context.resources, drawableRes)
+                        ?: error("Không đọc được ảnh QR")
+                    context.contentResolver.openOutputStream(uri!!)?.use { output ->
+                        check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output))
+                    } ?: error("Không mở được nơi lưu ảnh")
+                    values.clear()
+                    values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                    context.contentResolver.update(uri!!, values, null, null)
+                }.onFailure {
+                    uri?.let { context.contentResolver.delete(it, null, null) }
+                    Log.e("SettingDialog", "Unable to save QR image", it)
+                }.isSuccess
+            }
+            makeToast(
+                if (result) "Đã lưu ảnh QR vào thư viện ảnh." else "Không thể lưu ảnh QR.",
+                false
+            )
+        }
     }
 
     private fun openContactInfoDialog() {

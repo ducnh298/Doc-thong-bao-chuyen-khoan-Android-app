@@ -26,29 +26,28 @@
         android:paddingHorizontal="16dp"
         android:paddingTop="16dp"
         android:paddingBottom="16dp"
-        app:layout_constraintLeft_toLeftOf="parent"
-        app:layout_constraintRight_toRightOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/iBtnClose">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Ủng hộ tôi"
+            android:text="Ủng hộ nhà phát triển"
             android:textColor="@color/text_color_dialog"
             android:textSize="20sp"
             android:textStyle="bold" />
 
         <TextView
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
             android:layout_marginBottom="16dp"
+            android:layout_marginTop="5dp"
             android:gravity="center"
-            android:text="Nhấn vào để sao chép và xem QR"
+            android:text="Nếu ứng dụng hữu ích với bạn, một sự ủng hộ nhỏ sẽ là động lực lớn cho nhà phát triển. Cảm ơn bạn!"
             android:textColor="@color/text_color"
-            android:textSize="12sp" />
+            android:textSize="15sp" />
 
-        <!-- Row 1: MB Bank + Techcombank -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -85,47 +84,9 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <View android:layout_width="10dp" android:layout_height="1dp" />
-
-            <LinearLayout
-                android:id="@+id/cardTechcombank"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:background="@drawable/bg_layout_item_setting"
-                android:clickable="true"
-                android:elevation="2dp"
-                android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:paddingHorizontal="8dp"
-                android:paddingVertical="12dp">
-
-                <ImageView
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/logo_techcombank" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:text="Techcombank"
-                    android:textColor="@color/text_color_dialog"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <View android:layout_width="1dp" android:layout_height="10dp" />
-
-        <!-- Row 2: Momo + ViettelPay -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
+            <View
+                android:layout_width="10dp"
+                android:layout_height="1dp" />
 
             <LinearLayout
                 android:id="@+id/cardMomo"
@@ -152,80 +113,21 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Momo"
-                    android:textColor="@color/text_color_dialog"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <View android:layout_width="10dp" android:layout_height="1dp" />
-
-            <LinearLayout
-                android:id="@+id/cardViettelPay"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:background="@drawable/bg_layout_item_setting"
-                android:clickable="true"
-                android:elevation="2dp"
-                android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:paddingHorizontal="8dp"
-                android:paddingVertical="12dp">
-
-                <ImageView
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/logo_viettel_money" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:text="ViettelPay"
+                    android:text="MoMo"
                     android:textColor="@color/text_color_dialog"
                     android:textSize="13sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
 
-        <View android:layout_width="1dp" android:layout_height="10dp" />
-
-        <!-- Xem quảng cáo -->
-        <LinearLayout
-            android:id="@+id/cardWatchAd"
-            android:layout_width="match_parent"
+        <TextView
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:visibility="gone"
-            android:background="@drawable/bg_layout_item_setting"
-            android:clickable="true"
-            android:elevation="2dp"
-            android:focusable="true"
-            android:foreground="?attr/selectableItemBackground"
+            android:layout_marginTop="10dp"
             android:gravity="center"
-            android:orientation="horizontal"
-            android:paddingHorizontal="16dp"
-            android:paddingVertical="12dp">
-
-            <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_support_me"
-                app:tint="@color/text_color_dialog" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
-                android:text="Xem quảng cáo để ủng hộ"
-                android:textColor="@color/text_color_dialog"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+            android:text="Nhấn để sao chép STK và xem QR"
+            android:textColor="@color/text_color"
+            android:textSize="12sp" />
 
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnClose"
@@ -237,6 +139,5 @@
             android:text="Đóng"
             android:textAllCaps="false"
             android:textColor="@color/white" />
-
     </LinearLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>
