@@ -74,10 +74,10 @@
                         android:id="@+id/switchAppEnabled"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="10dp"
                         android:checked="false"
                         android:scaleX="1.7"
-                        android:scaleY="1.8"
+                        android:scaleY="1.75"
                         android:thumb="@drawable/ic_thumb_switch_noti_on"
                         app:track="@drawable/bg_track_switch_noti_on" />
 
@@ -183,7 +183,7 @@
                     android:background="@color/stroke_color" />
 
                 <LinearLayout
-                    android:id="@+id/btnOpenTTSSetting"
+                    android:id="@+id/btnAppTtsSettings"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="@color/transparent"
@@ -207,7 +207,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="12dp"
                         android:layout_weight="1"
-                        android:text="Cài đặt giọng nói"
+                        android:text="Giọng đọc trong ứng dụng"
                         android:textColor="@color/text_color"
                         android:textSize="15sp" />
 
@@ -500,7 +500,7 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_horizontal"
                     android:padding="5dp"
-                    android:text="Âm lượng thông báo"
+                    android:text="Âm lượng đọc thông báo"
                     android:textAllCaps="false"
                     android:textColor="@color/text_color_dialog"
                     android:textSize="16sp"
@@ -816,7 +816,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="12dp"
                         android:layout_weight="1"
-                        android:text="Ủng hộ tôi"
+                        android:text="Ủng hộ nhà phát triển"
                         android:textColor="@color/text_color"
                         android:textSize="15sp" />
 

@@ -1,7 +1,8 @@
 package com.app.docthongbaochuyenkhoan.ui.activity
 
 import android.content.Intent
-import android.media.AudioManager
+import android.content.SharedPreferences
+import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Bundle
@@ -77,6 +78,15 @@ class MainActivity : AppCompatActivity(), SettingDialogFragment.SettingDialogLis
     private lateinit var transactionAdapter: TransactionAdapter
     private lateinit var ringtonePickerLauncher: ActivityResultLauncher<Intent>
     private lateinit var textToSpeech: TextToSpeech
+    private val ttsPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        runOnUiThread {
+            when (key) {
+                "tts_engine" -> initializeTextToSpeech()
+                "tts_speech_rate" -> textToSpeech.setSpeechRate(SharedPreferencesManager.getTtsSpeechRate())
+                "tts_pitch" -> textToSpeech.setPitch(SharedPreferencesManager.getTtsPitch())
+            }
+        }
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
@@ -90,7 +100,8 @@ class MainActivity : AppCompatActivity(), SettingDialogFragment.SettingDialogLis
         )
 
         taskbarManager = TaskbarManager(this)
-        textToSpeech = TextToSpeech(this, this)
+        initializeTextToSpeech()
+        SharedPreferencesManager.registerOnSharedPreferenceChangeListener(ttsPreferenceListener)
 
         val dao = AppDatabase.getDatabase(this).transactionDao()
         viewModel = ViewModelProvider(this, MainViewModelFactory(dao))[MainViewModel::class.java]
@@ -297,7 +308,7 @@ class MainActivity : AppCompatActivity(), SettingDialogFragment.SettingDialogLis
             }
             if (!textToSpeech.isSpeaking) {
                 val params = Bundle().apply {
-                    putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_NOTIFICATION)
+                    putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, SharedPreferencesManager.getAppNotificationVolume())
                 }
                 MediaPlayerUtils.playMedia(this, null) {
                     textToSpeech.speak(notification.toString(), TextToSpeech.QUEUE_FLUSH, params, null)
@@ -382,13 +393,35 @@ class MainActivity : AppCompatActivity(), SettingDialogFragment.SettingDialogLis
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
+            textToSpeech.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
             textToSpeech.language = Locale("vi")
+            textToSpeech.setSpeechRate(SharedPreferencesManager.getTtsSpeechRate())
+            textToSpeech.setPitch(SharedPreferencesManager.getTtsPitch())
+        }
+    }
+
+    private fun initializeTextToSpeech() {
+        if (::textToSpeech.isInitialized) {
+            textToSpeech.stop()
+            textToSpeech.shutdown()
+        }
+        val enginePackage = SharedPreferencesManager.getTtsEngine()
+        textToSpeech = if (enginePackage.isBlank()) {
+            TextToSpeech(this, this)
+        } else {
+            TextToSpeech(this, this, enginePackage)
         }
     }
 
     override fun onDestroy() {
         super.onDestroy()
         appUpdateManager.unregisterListener(installStateListener)
+        SharedPreferencesManager.unRegisterOnSharedPreferenceChangeListener(ttsPreferenceListener)
         textToSpeech.stop()
         textToSpeech.shutdown()
         binding.tvDate.setOnClickListener(null)

@@ -2,7 +2,7 @@ package com.app.docthongbaochuyenkhoan.controller
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.media.AudioManager
+import android.media.AudioAttributes
 import android.net.Uri
 import android.os.Bundle
 import android.os.PowerManager
@@ -25,18 +25,19 @@ import java.util.concurrent.atomic.AtomicBoolean
 import androidx.core.net.toUri
 import kotlin.time.Duration.Companion.milliseconds
 
-class NotificationReader(private var context: Context) : TextToSpeech.OnInitListener {
+class NotificationReader(private var context: Context) {
 
     companion object {
         private const val TAG = "NotifReader"
-        private const val GOOGLE_TTS_ENGINE = "com.google.android.tts"
     }
 
-    // Thử Google TTS trước — nhiều hãng (Xiaomi, Huawei) đặt engine riêng làm default,
-    // engine đó không hỗ trợ tiếng Việt dù Google TTS đã cài.
-    private var textToSpeech: TextToSpeech = TextToSpeech(context, this, GOOGLE_TTS_ENGINE)
-    private var usingGoogleEngine = true
+    private lateinit var textToSpeech: TextToSpeech
+    private var ttsGeneration = 0
     private var preferenceListenerRegistered = false
+    private val ttsAudioAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
 
     private var vibrator: Vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
     private val job = Job()
@@ -58,35 +59,54 @@ class NotificationReader(private var context: Context) : TextToSpeech.OnInitList
     private val isProcessing = AtomicBoolean(false)
     @Volatile private var isSuccessFullyInit = false
 
-    override fun onInit(status: Int) {
-        val engineLabel = if (usingGoogleEngine) "Google TTS" else "system default"
+    init {
+        initializeTextToSpeech()
+    }
+
+    private fun initializeTextToSpeech(useSystemDefault: Boolean = false) {
+        val generation = ++ttsGeneration
+        val enginePackage = SharedPreferencesManager.getTtsEngine()
+        val selectedEngine = if (useSystemDefault) "" else enginePackage
+        val engineLabel = if (selectedEngine.isBlank()) "system default" else selectedEngine
+        isSuccessFullyInit = false
+        textToSpeech = if (selectedEngine.isBlank()) {
+            TextToSpeech(context) { status -> onTtsInit(status, generation, engineLabel, useSystemDefault) }
+        } else {
+            TextToSpeech(context, { status -> onTtsInit(status, generation, engineLabel, false) }, selectedEngine)
+        }
+    }
+
+    private fun onTtsInit(status: Int, generation: Int, engineLabel: String, isFallback: Boolean) {
+        if (generation != ttsGeneration) return
         Log.i(TAG, "TTS onInit: engine=$engineLabel status=${if (status == TextToSpeech.SUCCESS) "SUCCESS" else "FAILED($status)"}")
 
         if (status == TextToSpeech.SUCCESS) {
+            textToSpeech.setAudioAttributes(ttsAudioAttributes)
             val langResult = textToSpeech.setLanguage(Locale("vi"))
             Log.i(TAG, "TTS setLanguage(vi): result=$langResult engine=$engineLabel")
+
+            textToSpeech.setSpeechRate(SharedPreferencesManager.getTtsSpeechRate())
+            textToSpeech.setPitch(SharedPreferencesManager.getTtsPitch())
 
             if (langResult >= TextToSpeech.LANG_AVAILABLE) {
                 isSuccessFullyInit = true
                 Log.i(TAG, "TTS ready with $engineLabel (Vietnamese supported)")
             } else {
-                // Engine khởi động được nhưng không hỗ trợ tiếng Việt
                 Log.w(TAG, "Vietnamese not available on $engineLabel (langResult=$langResult)")
-                if (usingGoogleEngine) {
+                if (!isFallback && SharedPreferencesManager.getTtsEngine().isNotBlank()) {
                     fallbackToSystemDefault()
                 } else {
-                    Log.e(TAG, "No TTS engine supports Vietnamese. User should install/configure Google TTS with Vietnamese data.")
-                    isSuccessFullyInit = true // tránh block queue mãi mãi
+                    Log.e(TAG, "Selected TTS engine does not support Vietnamese")
+                    isSuccessFullyInit = true
                 }
             }
         } else {
-            // Engine không khởi động được (chưa cài / lỗi)
-            if (usingGoogleEngine) {
-                Log.w(TAG, "Google TTS engine not available, falling back to system default")
+            if (!isFallback && SharedPreferencesManager.getTtsEngine().isNotBlank()) {
+                Log.w(TAG, "Selected TTS engine unavailable, falling back to system default")
                 fallbackToSystemDefault()
             } else {
-                Log.e(TAG, "All TTS engines failed to initialize")
-                isSuccessFullyInit = true // tránh block queue mãi mãi
+                Log.e(TAG, "System TTS engine failed to initialize")
+                isSuccessFullyInit = true
             }
         }
 
@@ -99,9 +119,8 @@ class NotificationReader(private var context: Context) : TextToSpeech.OnInitList
     }
 
     private fun fallbackToSystemDefault() {
-        usingGoogleEngine = false
         textToSpeech.shutdown()
-        textToSpeech = TextToSpeech(context, this) // onInit sẽ được gọi lại
+        initializeTextToSpeech(useSystemDefault = true)
     }
 
     private fun savedSoundUri(): Uri? {
@@ -111,8 +130,16 @@ class NotificationReader(private var context: Context) : TextToSpeech.OnInitList
 
     private val preferenceChangeListener =
         SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == context.getString(R.string.notification_sound))
-                notificationSoundUri = savedSoundUri()
+            when (key) {
+                context.getString(R.string.notification_sound) -> notificationSoundUri = savedSoundUri()
+                "tts_engine" -> {
+                    textToSpeech.stop()
+                    textToSpeech.shutdown()
+                    initializeTextToSpeech()
+                }
+                "tts_speech_rate" -> textToSpeech.setSpeechRate(SharedPreferencesManager.getTtsSpeechRate())
+                "tts_pitch" -> textToSpeech.setPitch(SharedPreferencesManager.getTtsPitch())
+            }
         }
 
     fun addNotification(transaction: Transaction) {
@@ -167,8 +194,7 @@ class NotificationReader(private var context: Context) : TextToSpeech.OnInitList
         Log.d(TAG, "readNotification: \"$notification\"")
         makeVibration()
         val params = Bundle().apply {
-            putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_NOTIFICATION)
-            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
+            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, SharedPreferencesManager.getAppNotificationVolume())
         }
         MediaPlayerUtils.playMedia(context, notificationSoundUri) {
             textToSpeech.speak(notification, TextToSpeech.QUEUE_FLUSH, params, null)

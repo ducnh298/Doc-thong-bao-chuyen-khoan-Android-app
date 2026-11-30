@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -17,6 +18,14 @@ class MediaPlayerUtils {
 
         private var currentMediaPlayer: MediaPlayer? = null
 
+        /**
+         * Keep the transaction chime and speech on TalkBack's independent volume channel.
+         * Android 7 and older do not expose this stream, so they retain notification audio.
+         */
+        fun accessibilityStream(): Int =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) AudioManager.STREAM_ACCESSIBILITY
+            else AudioManager.STREAM_NOTIFICATION
+
         fun playMedia(
             context: Context,
             soundUri: Uri?,
@@ -27,8 +36,8 @@ class MediaPlayerUtils {
                 currentMediaPlayer = null
 
                 val audioAttributes = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build()
 
                 // Try custom sound first, fall back to bundled default if it fails or is null
@@ -57,6 +66,8 @@ class MediaPlayerUtils {
                 }
 
                 currentMediaPlayer = mediaPlayer
+                val appVolume = SharedPreferencesManager.getAppNotificationVolume()
+                mediaPlayer.setVolume(appVolume, appVolume)
 
                 var completed = false
                 fun fireComplete() {

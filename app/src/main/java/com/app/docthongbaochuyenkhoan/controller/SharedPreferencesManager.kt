@@ -7,6 +7,10 @@ import com.app.docthongbaochuyenkhoan.model.Bank
 
 object SharedPreferencesManager {
     private const val PREFS_NAME = "app_prefs"
+    private const val TTS_ENGINE = "tts_engine"
+    private const val TTS_SPEECH_RATE = "tts_speech_rate"
+    private const val TTS_PITCH = "tts_pitch"
+    private const val APP_NOTIFICATION_VOLUME = "app_notification_volume"
     private lateinit var appContext: Context
     private lateinit var sharedPreferences: SharedPreferences
     private lateinit var editor: SharedPreferences.Editor
@@ -112,6 +116,35 @@ object SharedPreferencesManager {
         return getDataString(appContext.getString(R.string.not_show_again_dialog_tts_helper), "true") == "true"
     }
 
+    /** Empty value means use the TTS engine selected in Android system settings. */
+    fun getTtsEngine(): String = getDataString(TTS_ENGINE, "")
+
+    fun saveTtsEngine(enginePackageName: String) {
+        saveDataString(TTS_ENGINE, enginePackageName)
+    }
+
+    fun getTtsSpeechRate(): Float =
+        getDataString(TTS_SPEECH_RATE, "1.0").toFloatOrNull()?.coerceIn(0.5f, 2.0f) ?: 1.0f
+
+    fun saveTtsSpeechRate(rate: Float) {
+        saveDataString(TTS_SPEECH_RATE, rate.coerceIn(0.5f, 2.0f).toString())
+    }
+
+    fun getTtsPitch(): Float =
+        getDataString(TTS_PITCH, "1.0").toFloatOrNull()?.coerceIn(0.5f, 2.0f) ?: 1.0f
+
+    fun saveTtsPitch(pitch: Float) {
+        saveDataString(TTS_PITCH, pitch.coerceIn(0.5f, 2.0f).toString())
+    }
+
+    /** Per-app gain for the notification chime and speech; does not change other apps' volume. */
+    fun getAppNotificationVolume(): Float =
+        getDataString(APP_NOTIFICATION_VOLUME, "1.0").toFloatOrNull()?.coerceIn(0f, 1f) ?: 1f
+
+    fun saveAppNotificationVolume(volume: Float) {
+        saveDataString(APP_NOTIFICATION_VOLUME, volume.coerceIn(0f, 1f).toString())
+    }
+
     fun isBankEnabled(bank: Bank): Boolean {
         return sharedPreferences.getBoolean("bank_enabled_${bank.name}", true)
     }
@@ -129,6 +162,10 @@ object SharedPreferencesManager {
         editor.remove(appContext.getString(R.string.notification_content_sent))
         editor.remove(appContext.getString(R.string.notification_sound))
         editor.remove(appContext.getString(R.string.not_show_again_dialog_tts_helper))
+        editor.remove(TTS_ENGINE)
+        editor.remove(TTS_SPEECH_RATE)
+        editor.remove(TTS_PITCH)
+        editor.remove(APP_NOTIFICATION_VOLUME)
 
         editor.commit()
     }

@@ -3,18 +3,26 @@ package com.app.docthongbaochuyenkhoan.ui.dialog
 import android.app.Dialog
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.media.AudioManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.service.notification.NotificationListenerService
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.provider.MediaStore
 import android.util.Log
 import android.view.View
 import android.view.WindowManager
+import android.widget.RadioButton
 import android.widget.SeekBar
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -26,6 +34,7 @@ import com.app.docthongbaochuyenkhoan.R
 import com.app.docthongbaochuyenkhoan.controller.SharedPreferencesManager
 import com.app.docthongbaochuyenkhoan.databinding.DialogChangeNotificationContentBinding
 import com.app.docthongbaochuyenkhoan.databinding.DialogContactInfoBinding
+import com.app.docthongbaochuyenkhoan.databinding.DialogAppTtsSettingsBinding
 import com.app.docthongbaochuyenkhoan.databinding.DialogQrCodeBinding
 import com.app.docthongbaochuyenkhoan.databinding.DialogSettingBinding
 import com.app.docthongbaochuyenkhoan.databinding.DialogSupportMeBinding
@@ -59,6 +68,13 @@ class SettingDialogFragment : DialogFragment() {
         MediaPlayerUtils.playMedia(requireContext(), notificationSoundUri)
     }
     private var dialogChangeNotificationContent: AlertDialog? = null
+    private var previewTextToSpeech: TextToSpeech? = null
+    private var previewTtsGeneration = 0
+    private var previewTtsEnginePackage: String? = null
+    private var isPreviewTtsReady = false
+    private var pendingPreviewRequest: Pair<Float, Float>? = null
+    private var languageCheckTextToSpeech: TextToSpeech? = null
+    private var languageCheckGeneration = 0
     private var suppressSwitchEvent = false
     private val myEmail = "ducnhuu0298@gmail.com"
     private val myZaloPhoneNumber = "0972800125"
@@ -135,7 +151,7 @@ class SettingDialogFragment : DialogFragment() {
 
         binding.btnCheckPermission.setOnClickListener { openDialogRequestPermissions(false) }
 
-        binding.btnOpenTTSSetting.setOnClickListener { openTextToSpeechSetting() }
+        binding.btnAppTtsSettings.setOnClickListener { openAppTtsSettingsDialog() }
 
         val notificationReceivedEnabled = SharedPreferencesManager.isNotificationReceivedEnabled()
         binding.checkBoxReceivedNotification.isChecked = notificationReceivedEnabled
@@ -178,12 +194,21 @@ class SettingDialogFragment : DialogFragment() {
             binding.tvNotificationSound.text = requireContext().getString(R.string.notification_sound_default_name)
         }
 
-        val audioManager = requireContext().getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        binding.seekBarVolume.max = audioManager.getStreamMaxVolume(AudioManager.STREAM_NOTIFICATION)
-        binding.seekBarVolume.progress = audioManager.getStreamVolume(AudioManager.STREAM_NOTIFICATION)
+        fun updateVolumeLabel(volume: Int) {
+            binding.tvChangeVolume.text = "Âm lượng ứng dụng: $volume%"
+        }
+
+        binding.seekBarVolume.max = 100
+        binding.seekBarVolume.progress = (SharedPreferencesManager.getAppNotificationVolume() * 100).toInt()
+        updateVolumeLabel(binding.seekBarVolume.progress)
         binding.seekBarVolume.setOnSeekBarChangeListener(
             object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(p0: SeekBar?, p1: Int, p2: Boolean) {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    updateVolumeLabel(progress)
+                    if (fromUser) {
+                        // Keep TalkBack's accessibility route, but control only this app's output.
+                        SharedPreferencesManager.saveAppNotificationVolume(progress / 100f)
+                    }
                 }
 
                 override fun onStartTrackingTouch(p0: SeekBar?) {
@@ -191,11 +216,6 @@ class SettingDialogFragment : DialogFragment() {
 
                 override fun onStopTrackingTouch(p0: SeekBar?) {
                     if (p0 != null) {
-                        audioManager.setStreamVolume(
-                            AudioManager.STREAM_NOTIFICATION,
-                            p0.progress,
-                            0
-                        )
                         volumePreviewHandler.removeCallbacks(volumePreviewRunnable)
                         volumePreviewHandler.postDelayed(volumePreviewRunnable, 600)
                     }
@@ -221,7 +241,7 @@ class SettingDialogFragment : DialogFragment() {
         binding.btnCheckPermission.addClickAnimation()
         binding.btnBankFilter.addClickAnimation()
         binding.btnBackupRestore.addClickAnimation()
-        binding.btnOpenTTSSetting.addClickAnimation()
+        binding.btnAppTtsSettings.addClickAnimation()
         binding.btnRestoreSetting.addClickAnimation()
         binding.btnDeleteData.addClickAnimation()
         binding.btnRateApp.addClickAnimation()
@@ -286,10 +306,237 @@ class SettingDialogFragment : DialogFragment() {
         dialog.show(parentFragmentManager, "BackupRestoreDialogFragment")
     }
 
-    private fun openTextToSpeechSetting() {
-        val intent = Intent()
-        intent.setAction("com.android.settings.TTS_SETTINGS")
-        startActivity(intent)
+    private fun openAppTtsSettingsDialog() {
+        val context = requireContext()
+        var probe: TextToSpeech? = null
+        probe = TextToSpeech(context) {
+            // engines is available after initialization; always release this temporary instance.
+            val engines = probe?.engines.orEmpty()
+            probe?.shutdown()
+            if (isAdded) {
+                requireActivity().runOnUiThread {
+                    showAppTtsSettingsDialog(engines)
+                }
+            }
+        }
+    }
+
+    private fun showAppTtsSettingsDialog(engines: List<TextToSpeech.EngineInfo>) {
+        val context = requireContext()
+        val binding = DialogAppTtsSettingsBinding.inflate(layoutInflater)
+        val dialog = AlertDialog.Builder(context, R.style.CustomDialogTheme)
+            .setView(binding.root)
+            .create()
+        dialog.applyCustomStyle()
+
+        val savedEngine = SharedPreferencesManager.getTtsEngine()
+        val enginePackages = mutableListOf("")
+        binding.radioGroupEngines.addView(RadioButton(context).apply {
+            id = View.generateViewId()
+            text = "Theo cài đặt TTS của hệ thống"
+            isChecked = savedEngine.isBlank()
+        })
+        engines.forEach { engine ->
+            enginePackages += engine.name
+            binding.radioGroupEngines.addView(RadioButton(context).apply {
+                id = View.generateViewId()
+                text = engine.label.ifBlank { engine.name }
+                isChecked = engine.name == savedEngine
+            })
+        }
+        if (binding.radioGroupEngines.checkedRadioButtonId == View.NO_ID) {
+            // The previously selected engine may have been uninstalled.
+            binding.radioGroupEngines.check(binding.radioGroupEngines.getChildAt(0).id)
+        }
+
+        binding.radioGroupEngines.setOnCheckedChangeListener { group, checkedId ->
+            if (checkedId == View.NO_ID) return@setOnCheckedChangeListener
+            val selectedIndex = group.indexOfChild(group.findViewById(checkedId)).coerceAtLeast(0)
+            val enginePackage = enginePackages[selectedIndex]
+            checkVietnameseSupport(enginePackage)
+            warmUpPreviewTts(enginePackage)
+        }
+        val initialEngineIndex = binding.radioGroupEngines.indexOfChild(
+            binding.radioGroupEngines.findViewById(binding.radioGroupEngines.checkedRadioButtonId)
+        ).coerceAtLeast(0)
+        warmUpPreviewTts(enginePackages[initialEngineIndex])
+
+        fun configureSlider(slider: SeekBar, updateLabel: (Float) -> Unit, initialValue: Float) {
+            slider.max = 150 // 0.50x to 2.00x
+            slider.progress = ((initialValue * 100).toInt() - 50).coerceIn(0, slider.max)
+            updateLabel((slider.progress + 50) / 100f)
+            slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                    updateLabel((progress + 50) / 100f)
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+            })
+        }
+        configureSlider(binding.seekBarTtsRate, { value ->
+            binding.tvTtsRate.text = "Tốc độ đọc: ${"%.2f".format(value)}x"
+        }, SharedPreferencesManager.getTtsSpeechRate())
+        configureSlider(binding.seekBarTtsPitch, { value ->
+            binding.tvTtsPitch.text = "Cao độ: ${"%.2f".format(value)}x"
+        }, SharedPreferencesManager.getTtsPitch())
+
+        fun selectedEnginePackage(): String {
+            val selectedButton = binding.radioGroupEngines
+                .findViewById<View>(binding.radioGroupEngines.checkedRadioButtonId)
+            val selectedIndex = binding.radioGroupEngines.indexOfChild(selectedButton).coerceAtLeast(0)
+            return enginePackages[selectedIndex]
+        }
+
+        binding.btnPreviewTts.setOnClickListener {
+            previewTextToSpeech(
+                enginePackage = selectedEnginePackage(),
+                speechRate = (binding.seekBarTtsRate.progress + 50) / 100f,
+                pitch = (binding.seekBarTtsPitch.progress + 50) / 100f
+            )
+        }
+        binding.btnTtsLanguageSettings.setOnClickListener {
+            try {
+                startActivity(Intent("com.android.settings.TTS_SETTINGS"))
+            } catch (_: ActivityNotFoundException) {
+                makeToast("Không mở được cài đặt giọng đọc trên thiết bị này.", false)
+            }
+        }
+        binding.btnClose.setOnClickListener { dialog.dismiss() }
+        binding.btnCancel.setOnClickListener { dialog.dismiss() }
+        binding.btnSave.setOnClickListener {
+            SharedPreferencesManager.saveTtsEngine(selectedEnginePackage())
+            SharedPreferencesManager.saveTtsSpeechRate((binding.seekBarTtsRate.progress + 50) / 100f)
+            SharedPreferencesManager.saveTtsPitch((binding.seekBarTtsPitch.progress + 50) / 100f)
+            makeToast("Đã lưu cài đặt giọng đọc", false)
+            dialog.dismiss()
+        }
+        binding.btnClose.addClickAnimation()
+        binding.btnCancel.addClickAnimation()
+        binding.btnSave.addClickAnimation()
+        binding.btnPreviewTts.addClickAnimation()
+        binding.btnTtsLanguageSettings.addClickAnimation()
+        dialog.setOnDismissListener {
+            releasePreviewTts()
+            releaseLanguageCheckTts()
+        }
+        dialog.show()
+    }
+
+    private fun checkVietnameseSupport(enginePackage: String) {
+        releaseLanguageCheckTts()
+        val generation = ++languageCheckGeneration
+        var checker: TextToSpeech? = null
+        val onInit = TextToSpeech.OnInitListener { status ->
+            val currentTts = checker ?: return@OnInitListener
+            if (generation != languageCheckGeneration) return@OnInitListener
+            val isVietnameseSupported =
+                status == TextToSpeech.SUCCESS &&
+                    currentTts.isLanguageAvailable(java.util.Locale("vi")) >= TextToSpeech.LANG_AVAILABLE
+            if (!isVietnameseSupported && isAdded) {
+                makeToast(
+                    if (status == TextToSpeech.SUCCESS) {
+                        "Bộ đọc này không hỗ trợ tiếng Việt. Chọn bộ khác hoặc bấm Cài tiếng Việt."
+                    } else {
+                        "Không thể khởi tạo bộ giọng đọc đã chọn."
+                    },
+                    true
+                )
+            }
+            releaseLanguageCheckTts()
+        }
+        checker = if (enginePackage.isBlank()) {
+            TextToSpeech(requireContext().applicationContext, onInit)
+        } else {
+            TextToSpeech(requireContext().applicationContext, onInit, enginePackage)
+        }
+        languageCheckTextToSpeech = checker
+    }
+
+    private fun releaseLanguageCheckTts() {
+        languageCheckGeneration++
+        languageCheckTextToSpeech?.shutdown()
+        languageCheckTextToSpeech = null
+    }
+
+    private fun previewTextToSpeech(enginePackage: String, speechRate: Float, pitch: Float) {
+        pendingPreviewRequest = speechRate to pitch
+        if (isPreviewTtsReady && previewTtsEnginePackage == enginePackage) {
+            speakPreview()
+        } else {
+            warmUpPreviewTts(enginePackage)
+        }
+    }
+
+    private fun warmUpPreviewTts(enginePackage: String) {
+        if (previewTtsEnginePackage == enginePackage &&
+            (isPreviewTtsReady || previewTextToSpeech != null)
+        ) return
+        releasePreviewTts()
+        val generation = ++previewTtsGeneration
+        var tts: TextToSpeech? = null
+        val onInit = TextToSpeech.OnInitListener { status ->
+            val currentTts = tts ?: return@OnInitListener
+            if (generation != previewTtsGeneration) return@OnInitListener
+            if (status != TextToSpeech.SUCCESS) {
+                releasePreviewTts()
+                return@OnInitListener
+            }
+            currentTts.setAudioAttributes(
+                android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+            val languageStatus = currentTts.setLanguage(java.util.Locale("vi"))
+            if (languageStatus < TextToSpeech.LANG_AVAILABLE) {
+                releasePreviewTts()
+                return@OnInitListener
+            }
+            currentTts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String) = Unit
+                override fun onDone(utteranceId: String) = Unit
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String) = Unit
+            })
+            isPreviewTtsReady = true
+            if (pendingPreviewRequest != null) speakPreview()
+        }
+        tts = if (enginePackage.isBlank()) {
+            TextToSpeech(requireContext().applicationContext, onInit)
+        } else {
+            TextToSpeech(requireContext().applicationContext, onInit, enginePackage)
+        }
+        previewTextToSpeech = tts
+        previewTtsEnginePackage = enginePackage
+    }
+
+    private fun speakPreview() {
+        val (speechRate, pitch) = pendingPreviewRequest ?: return
+        val tts = previewTextToSpeech ?: return
+        pendingPreviewRequest = null
+        tts.setSpeechRate(speechRate)
+        tts.setPitch(pitch)
+        tts.speak(
+            "Đây là giọng đọc thử của ứng dụng.",
+            TextToSpeech.QUEUE_FLUSH,
+            Bundle().apply {
+                putFloat(
+                    TextToSpeech.Engine.KEY_PARAM_VOLUME,
+                    SharedPreferencesManager.getAppNotificationVolume()
+                )
+            },
+            "tts_preview"
+        )
+    }
+
+    private fun releasePreviewTts() {
+        previewTtsGeneration++
+        previewTextToSpeech?.stop()
+        previewTextToSpeech?.shutdown()
+        previewTextToSpeech = null
+        previewTtsEnginePackage = null
+        isPreviewTtsReady = false
+        pendingPreviewRequest = null
     }
 
     private fun loadNotificationSoundNameAsync() {
