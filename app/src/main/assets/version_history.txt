@@ -1,3 +1,9 @@
+## v1.7.7 (build 29)
+- Thêm cài đặt giọng đọc trong ứng dụng: chọn bộ TTS, kiểm tra hỗ trợ tiếng Việt, nghe thử, chỉnh tốc độ và cao độ
+- Cải thiện giao diện và trải nghiệm người dùng
+
+---
+
 ## v1.7.6 (build 28)
 - Thêm mục "Ủng hộ tôi" trong Cài đặt (chuyển khoản/QR ngân hàng, Momo, ViettelPay)
 - Sửa lỗi không đọc được thông báo nhận tiền qua Momo
