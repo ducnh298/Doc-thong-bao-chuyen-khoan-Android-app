@@ -57,6 +57,13 @@ class BankFilterDialogFragment : DialogFragment() {
         bankAdapter.onBankToggled = { syncSwitchAll() }
         walletAdapter.onBankToggled = { syncSwitchAll() }
 
+        binding.switchAutoDetect.setOnCheckedChangeListener(null)
+        binding.switchAutoDetect.isChecked =
+            SharedPreferencesManager.isAutoDetectTransferNotificationsEnabled()
+        binding.switchAutoDetect.setOnCheckedChangeListener { _, isChecked ->
+            SharedPreferencesManager.saveAutoDetectTransferNotificationsEnabled(isChecked)
+        }
+
         val dialog = builder.create()
         dialog.applyCustomStyle()
 

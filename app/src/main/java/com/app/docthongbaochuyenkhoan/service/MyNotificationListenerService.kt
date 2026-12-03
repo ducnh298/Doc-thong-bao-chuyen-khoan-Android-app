@@ -9,6 +9,7 @@ import com.app.docthongbaochuyenkhoan.controller.NotificationMessageParser
 import com.app.docthongbaochuyenkhoan.controller.NotificationReader
 import com.app.docthongbaochuyenkhoan.controller.SharedPreferencesManager
 import com.app.docthongbaochuyenkhoan.flow.TransactionFlowManager
+import com.app.docthongbaochuyenkhoan.model.Bank
 import com.app.docthongbaochuyenkhoan.model.Transaction
 import com.app.docthongbaochuyenkhoan.model.database.AppDatabase
 import com.app.docthongbaochuyenkhoan.model.database.TransactionDao
@@ -72,6 +73,14 @@ class MyNotificationListenerService : NotificationListenerService() {
         content: String
     ) {
         try {
+            if (
+                Bank.fromPackageName(packageName) == Bank.UNKNOWN &&
+                !SharedPreferencesManager.isAutoDetectTransferNotificationsEnabled()
+            ) {
+                Log.d(TAG, "Unknown app skipped because automatic transfer detection is disabled: $packageName")
+                return
+            }
+
             val transaction: Transaction? =
                 NotificationMessageParser.extractTransactionFromRawNotificationMessage(
                     packageName,

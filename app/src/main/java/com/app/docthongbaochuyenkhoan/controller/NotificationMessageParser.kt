@@ -11,6 +11,8 @@ class NotificationMessageParser {
         private val MOMO_TRANSFER_TITLE_REGEX =
             Regex("""nhận tiền chuyển khoản""", RegexOption.IGNORE_CASE)
         private val SHINHAN_REGEX = Regex("""thay đổi\s*([+-])\s*VND\s*([\d.,]+)""", RegexOption.IGNORE_CASE)
+        private val BALANCE_CHANGE_REGEX =
+            Regex("""số\s*dư.*?vừa\s*(tăng|giảm)(?=[ \t]*\d)[ \t]*([\d.,]+)""", RegexOption.IGNORE_CASE)
         private val VND_REGEX = Regex("""(VND|₫)""", RegexOption.IGNORE_CASE)
         private val TITLE_AMOUNT_REGEX = Regex("""([+-]?)\s*(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?)""")
         private val CONTENT_AMOUNT_REGEX = Regex("""([+-]?)\s*(\d{1,3}(?:[.,]\d{3})*(?:\.\d+)?)""")
@@ -160,6 +162,20 @@ class NotificationMessageParser {
             if (!isTransactionMessage) {
                 // Nếu không có các từ khóa chỉ báo giao dịch, không phải là tin nhắn giao dịch
                 return null
+            }
+
+            // Một số thông báo đặt số dư hiện tại sau số tiền giao dịch. Khi có
+            // "vừa tăng/giảm", đây là số tiền giao dịch cần ưu tiên lấy.
+            BALANCE_CHANGE_REGEX.find(str)?.let { match ->
+                val amount = match.groupValues[2]
+                    .replace(".", "")
+                    .replace(",", "")
+                    .toLongOrNull() ?: return null
+                return when (match.groupValues[1].lowercase()) {
+                    "tăng" -> amount
+                    "giảm" -> -amount
+                    else -> null
+                }
             }
 
             // Bước 2: Tìm vị trí của đơn vị tiền tệ ("VND", "₫", "đ")

@@ -12,6 +12,7 @@ object SharedPreferencesManager {
     private const val TTS_PITCH = "tts_pitch"
     private const val TTS_VOICE = "tts_voice"
     private const val APP_NOTIFICATION_VOLUME = "app_notification_volume"
+    private const val AUTO_DETECT_TRANSFER_NOTIFICATIONS = "auto_detect_transfer_notifications"
     private lateinit var appContext: Context
     private lateinit var sharedPreferences: SharedPreferences
     private lateinit var editor: SharedPreferences.Editor
@@ -171,6 +172,16 @@ object SharedPreferencesManager {
         editor.apply()
     }
 
+    /** Allows parsing transfer notifications from apps whose bank is not yet recognised. */
+    fun isAutoDetectTransferNotificationsEnabled(): Boolean {
+        return sharedPreferences.getBoolean(AUTO_DETECT_TRANSFER_NOTIFICATIONS, true)
+    }
+
+    fun saveAutoDetectTransferNotificationsEnabled(isEnabled: Boolean) {
+        editor.putBoolean(AUTO_DETECT_TRANSFER_NOTIFICATIONS, isEnabled)
+        editor.apply()
+    }
+
     fun restoreSetting() {
         editor.remove(appContext.getString(R.string.night_mode_enabled))
         editor.remove(appContext.getString(R.string.notification_received_enabled))
@@ -184,6 +195,7 @@ object SharedPreferencesManager {
         editor.remove(TTS_PITCH)
         editor.remove(TTS_VOICE)
         editor.remove(APP_NOTIFICATION_VOLUME)
+        editor.remove(AUTO_DETECT_TRANSFER_NOTIFICATIONS)
 
         editor.commit()
     }
