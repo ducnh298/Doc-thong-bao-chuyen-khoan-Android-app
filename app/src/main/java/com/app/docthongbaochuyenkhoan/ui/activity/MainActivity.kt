@@ -84,6 +84,7 @@ class MainActivity : AppCompatActivity(), SettingDialogFragment.SettingDialogLis
                 "tts_engine" -> initializeTextToSpeech()
                 "tts_speech_rate" -> textToSpeech.setSpeechRate(SharedPreferencesManager.getTtsSpeechRate())
                 "tts_pitch" -> textToSpeech.setPitch(SharedPreferencesManager.getTtsPitch())
+                "tts_voice" -> initializeTextToSpeech()
             }
         }
     }
@@ -402,6 +403,10 @@ class MainActivity : AppCompatActivity(), SettingDialogFragment.SettingDialogLis
             textToSpeech.language = Locale("vi")
             textToSpeech.setSpeechRate(SharedPreferencesManager.getTtsSpeechRate())
             textToSpeech.setPitch(SharedPreferencesManager.getTtsPitch())
+            val voiceName = SharedPreferencesManager.getTtsVoice()
+            textToSpeech.voices.orEmpty().firstOrNull {
+                it.name == voiceName && it.locale.language.equals("vi", ignoreCase = true)
+            }?.let { textToSpeech.voice = it }
         }
     }
 

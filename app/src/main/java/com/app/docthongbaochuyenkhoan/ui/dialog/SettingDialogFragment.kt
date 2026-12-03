@@ -18,6 +18,7 @@ import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import android.provider.MediaStore
 import android.util.Log
 import android.view.View
@@ -55,6 +56,12 @@ import kotlinx.coroutines.withContext
 
 class SettingDialogFragment : DialogFragment() {
 
+    private data class PreviewRequest(
+        val speechRate: Float,
+        val pitch: Float,
+        val voiceName: String
+    )
+
     interface SettingDialogListener {
         fun onTvNotificationSoundClicked(): View.OnClickListener
         fun onAppEnabledChanged(isEnabled: Boolean)
@@ -72,7 +79,7 @@ class SettingDialogFragment : DialogFragment() {
     private var previewTtsGeneration = 0
     private var previewTtsEnginePackage: String? = null
     private var isPreviewTtsReady = false
-    private var pendingPreviewRequest: Pair<Float, Float>? = null
+    private var pendingPreviewRequest: PreviewRequest? = null
     private var languageCheckTextToSpeech: TextToSpeech? = null
     private var languageCheckGeneration = 0
     private var suppressSwitchEvent = false
@@ -349,17 +356,69 @@ class SettingDialogFragment : DialogFragment() {
             binding.radioGroupEngines.check(binding.radioGroupEngines.getChildAt(0).id)
         }
 
+        fun selectedEnginePackage(): String {
+            val selectedButton = binding.radioGroupEngines
+                .findViewById<View>(binding.radioGroupEngines.checkedRadioButtonId)
+            val selectedIndex = binding.radioGroupEngines.indexOfChild(selectedButton).coerceAtLeast(0)
+            return enginePackages[selectedIndex]
+        }
+
+        var selectedVoiceName = SharedPreferencesManager.getTtsVoice()
+        var vietnameseVoices: List<Voice> = emptyList()
+        var isLoadingVietnameseVoices = false
+
+        fun voiceLabel(voiceName: String): String =
+            if (voiceName.isBlank()) "Theo giọng tiếng Việt mặc định của bộ đọc"
+            else vietnameseVoices.firstOrNull { it.name == voiceName }?.let { voice ->
+                buildString {
+                    append(voice.name)
+                    if (voice.isNetworkConnectionRequired) append(" (cần Internet)")
+                }
+            } ?: "Giọng đã chọn không còn khả dụng"
+
+        fun updateVoiceView() {
+            binding.tvTtsVoice.text = voiceLabel(selectedVoiceName)
+            binding.btnSelectTtsVoice.isEnabled = true
+        }
+
+        fun updateSystemTtsSettingsVisibility(enginePackage: String) {
+            val visibility = if (enginePackage.isBlank()) View.VISIBLE else View.GONE
+            binding.btnTtsLanguageSettings.visibility = visibility
+            binding.viewTtsButtonSpacer.visibility = visibility
+        }
+
+        fun loadVoicesForSelectedEngine(enginePackage: String) {
+            vietnameseVoices = emptyList()
+            isLoadingVietnameseVoices = true
+            binding.tvTtsVoice.text = "Đang tìm giọng tiếng Việt đã cài..."
+            binding.btnSelectTtsVoice.isEnabled = true
+            loadVietnameseVoices(enginePackage) { voices ->
+                if (!isAdded || selectedEnginePackage() != enginePackage) return@loadVietnameseVoices
+                vietnameseVoices = voices
+                isLoadingVietnameseVoices = false
+                if (selectedVoiceName.isNotBlank() && voices.none { it.name == selectedVoiceName }) {
+                    selectedVoiceName = ""
+                }
+                updateVoiceView()
+            }
+        }
+
         binding.radioGroupEngines.setOnCheckedChangeListener { group, checkedId ->
             if (checkedId == View.NO_ID) return@setOnCheckedChangeListener
             val selectedIndex = group.indexOfChild(group.findViewById(checkedId)).coerceAtLeast(0)
             val enginePackage = enginePackages[selectedIndex]
+            selectedVoiceName = ""
             checkVietnameseSupport(enginePackage)
             warmUpPreviewTts(enginePackage)
+            loadVoicesForSelectedEngine(enginePackage)
+            updateSystemTtsSettingsVisibility(enginePackage)
         }
         val initialEngineIndex = binding.radioGroupEngines.indexOfChild(
             binding.radioGroupEngines.findViewById(binding.radioGroupEngines.checkedRadioButtonId)
         ).coerceAtLeast(0)
         warmUpPreviewTts(enginePackages[initialEngineIndex])
+        loadVoicesForSelectedEngine(enginePackages[initialEngineIndex])
+        updateSystemTtsSettingsVisibility(enginePackages[initialEngineIndex])
 
         fun configureSlider(slider: SeekBar, updateLabel: (Float) -> Unit, initialValue: Float) {
             slider.max = 150 // 0.50x to 2.00x
@@ -380,19 +439,37 @@ class SettingDialogFragment : DialogFragment() {
             binding.tvTtsPitch.text = "Cao độ: ${"%.2f".format(value)}x"
         }, SharedPreferencesManager.getTtsPitch())
 
-        fun selectedEnginePackage(): String {
-            val selectedButton = binding.radioGroupEngines
-                .findViewById<View>(binding.radioGroupEngines.checkedRadioButtonId)
-            val selectedIndex = binding.radioGroupEngines.indexOfChild(selectedButton).coerceAtLeast(0)
-            return enginePackages[selectedIndex]
-        }
-
         binding.btnPreviewTts.setOnClickListener {
             previewTextToSpeech(
                 enginePackage = selectedEnginePackage(),
                 speechRate = (binding.seekBarTtsRate.progress + 50) / 100f,
-                pitch = (binding.seekBarTtsPitch.progress + 50) / 100f
+                pitch = (binding.seekBarTtsPitch.progress + 50) / 100f,
+                voiceName = selectedVoiceName
             )
+        }
+        binding.btnSelectTtsVoice.setOnClickListener {
+            if (isLoadingVietnameseVoices) {
+                makeToast("Đang kiểm tra giọng tiếng Việt của bộ đọc...", false)
+                return@setOnClickListener
+            }
+            if (vietnameseVoices.isEmpty()) {
+                makeToast(
+                    "Bộ đọc đã chọn chưa có giọng tiếng Việt. Hãy mở Cài đặt TTS hệ thống để cài thêm.",
+                    true
+                )
+                return@setOnClickListener
+            }
+            val choices = listOf("Theo giọng tiếng Việt mặc định của bộ đọc") +
+                vietnameseVoices.map { voiceLabel(it.name) }
+            val checkedItem = vietnameseVoices.indexOfFirst { it.name == selectedVoiceName } + 1
+            AlertDialog.Builder(context, R.style.CustomDialogTheme)
+                .setTitle("Chọn giọng tiếng Việt")
+                .setSingleChoiceItems(choices.toTypedArray(), checkedItem) { voiceDialog, index ->
+                    selectedVoiceName = if (index == 0) "" else vietnameseVoices[index - 1].name
+                    updateVoiceView()
+                    voiceDialog.dismiss()
+                }
+                .show()
         }
         binding.btnTtsLanguageSettings.setOnClickListener {
             try {
@@ -404,9 +481,12 @@ class SettingDialogFragment : DialogFragment() {
         binding.btnClose.setOnClickListener { dialog.dismiss() }
         binding.btnCancel.setOnClickListener { dialog.dismiss() }
         binding.btnSave.setOnClickListener {
-            SharedPreferencesManager.saveTtsEngine(selectedEnginePackage())
-            SharedPreferencesManager.saveTtsSpeechRate((binding.seekBarTtsRate.progress + 50) / 100f)
-            SharedPreferencesManager.saveTtsPitch((binding.seekBarTtsPitch.progress + 50) / 100f)
+            SharedPreferencesManager.saveTtsSettings(
+                enginePackageName = selectedEnginePackage(),
+                voiceName = selectedVoiceName,
+                speechRate = (binding.seekBarTtsRate.progress + 50) / 100f,
+                pitch = (binding.seekBarTtsPitch.progress + 50) / 100f
+            )
             makeToast("Đã lưu cài đặt giọng đọc", false)
             dialog.dismiss()
         }
@@ -414,6 +494,7 @@ class SettingDialogFragment : DialogFragment() {
         binding.btnCancel.addClickAnimation()
         binding.btnSave.addClickAnimation()
         binding.btnPreviewTts.addClickAnimation()
+        binding.btnSelectTtsVoice.addClickAnimation()
         binding.btnTtsLanguageSettings.addClickAnimation()
         dialog.setOnDismissListener {
             releasePreviewTts()
@@ -435,7 +516,7 @@ class SettingDialogFragment : DialogFragment() {
             if (!isVietnameseSupported && isAdded) {
                 makeToast(
                     if (status == TextToSpeech.SUCCESS) {
-                        "Bộ đọc này không hỗ trợ tiếng Việt. Chọn bộ khác hoặc bấm Cài tiếng Việt."
+                        "Bộ đọc này không hỗ trợ tiếng Việt. Chọn bộ khác hoặc mở Cài đặt TTS hệ thống."
                     } else {
                         "Không thể khởi tạo bộ giọng đọc đã chọn."
                     },
@@ -458,8 +539,13 @@ class SettingDialogFragment : DialogFragment() {
         languageCheckTextToSpeech = null
     }
 
-    private fun previewTextToSpeech(enginePackage: String, speechRate: Float, pitch: Float) {
-        pendingPreviewRequest = speechRate to pitch
+    private fun previewTextToSpeech(
+        enginePackage: String,
+        speechRate: Float,
+        pitch: Float,
+        voiceName: String
+    ) {
+        pendingPreviewRequest = PreviewRequest(speechRate, pitch, voiceName)
         if (isPreviewTtsReady && previewTtsEnginePackage == enginePackage) {
             speakPreview()
         } else {
@@ -511,11 +597,12 @@ class SettingDialogFragment : DialogFragment() {
     }
 
     private fun speakPreview() {
-        val (speechRate, pitch) = pendingPreviewRequest ?: return
+        val request = pendingPreviewRequest ?: return
         val tts = previewTextToSpeech ?: return
         pendingPreviewRequest = null
-        tts.setSpeechRate(speechRate)
-        tts.setPitch(pitch)
+        tts.setSpeechRate(request.speechRate)
+        tts.setPitch(request.pitch)
+        applyVoice(tts, request.voiceName)
         tts.speak(
             "Đây là giọng đọc thử của ứng dụng.",
             TextToSpeech.QUEUE_FLUSH,
@@ -527,6 +614,36 @@ class SettingDialogFragment : DialogFragment() {
             },
             "tts_preview"
         )
+    }
+
+    private fun loadVietnameseVoices(enginePackage: String, onLoaded: (List<Voice>) -> Unit) {
+        var tts: TextToSpeech? = null
+        val onInit = TextToSpeech.OnInitListener { status ->
+            val currentTts = tts
+            val voices = if (status == TextToSpeech.SUCCESS && currentTts != null) {
+                currentTts.voices.orEmpty()
+                    .filter { it.locale.language.equals("vi", ignoreCase = true) }
+                    .sortedBy { it.name }
+            } else {
+                emptyList()
+            }
+            currentTts?.shutdown()
+            if (isAdded) {
+                requireActivity().runOnUiThread { onLoaded(voices) }
+            }
+        }
+        tts = if (enginePackage.isBlank()) {
+            TextToSpeech(requireContext().applicationContext, onInit)
+        } else {
+            TextToSpeech(requireContext().applicationContext, onInit, enginePackage)
+        }
+    }
+
+    private fun applyVoice(tts: TextToSpeech, voiceName: String) {
+        if (voiceName.isBlank()) return
+        tts.voices.orEmpty().firstOrNull {
+            it.name == voiceName && it.locale.language.equals("vi", ignoreCase = true)
+        }?.let { tts.voice = it }
     }
 
     private fun releasePreviewTts() {

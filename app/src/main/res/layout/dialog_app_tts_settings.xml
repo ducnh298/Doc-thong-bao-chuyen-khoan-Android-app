@@ -109,6 +109,33 @@
                     android:id="@+id/seekBarTtsPitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="Giọng tiếng Việt"
+                    android:textColor="@color/text_color"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvTtsVoice"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/text_color_dialog"
+                    android:textSize="14sp" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btnSelectTtsVoice"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/btn_outline_blue"
+                    android:text="Chọn giọng tiếng Việt"
+                    android:textAllCaps="false"
+                    android:textColor="@color/button_primary" />
             </LinearLayout>
 
             <LinearLayout
@@ -122,12 +149,13 @@
                     android:layout_width="0dp"
                     android:layout_height="48dp"
                     android:layout_weight="1"
-                    android:background="@drawable/btn_blue"
+                    android:background="@drawable/btn_outline_blue"
                     android:text="Nghe thử"
                     android:textAllCaps="false"
-                    android:textColor="@color/white" />
+                    android:textColor="@color/button_primary" />
 
                 <View
+                    android:id="@+id/viewTtsButtonSpacer"
                     android:layout_width="10dp"
                     android:layout_height="1dp" />
 
@@ -136,10 +164,11 @@
                     android:layout_width="0dp"
                     android:layout_height="48dp"
                     android:layout_weight="1"
-                    android:background="@drawable/btn_blue"
-                    android:text="Cài tiếng Việt"
+                    android:background="@drawable/btn_outline_blue"
+                    android:text="Cài đặt TTS hệ thống"
                     android:textAllCaps="false"
-                    android:textColor="@color/white" />
+                    android:textColor="@color/button_primary"
+                    android:textSize="13sp" />
             </LinearLayout>
 
             <View
@@ -160,10 +189,10 @@
                     android:layout_width="0dp"
                     android:layout_height="48dp"
                     android:layout_weight="1"
-                    android:background="@drawable/btn_blue"
+                    android:background="@drawable/btn_outline_blue"
                     android:text="Hủy"
                     android:textAllCaps="false"
-                    android:textColor="@color/white" />
+                    android:textColor="@color/button_primary" />
 
                 <View
                     android:layout_width="10dp"

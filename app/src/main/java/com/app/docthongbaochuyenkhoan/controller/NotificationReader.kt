@@ -87,6 +87,7 @@ class NotificationReader(private var context: Context) {
 
             textToSpeech.setSpeechRate(SharedPreferencesManager.getTtsSpeechRate())
             textToSpeech.setPitch(SharedPreferencesManager.getTtsPitch())
+            applySelectedVoice()
 
             if (langResult >= TextToSpeech.LANG_AVAILABLE) {
                 isSuccessFullyInit = true
@@ -139,8 +140,26 @@ class NotificationReader(private var context: Context) {
                 }
                 "tts_speech_rate" -> textToSpeech.setSpeechRate(SharedPreferencesManager.getTtsSpeechRate())
                 "tts_pitch" -> textToSpeech.setPitch(SharedPreferencesManager.getTtsPitch())
+                "tts_voice" -> {
+                    textToSpeech.stop()
+                    applySelectedVoice()
+                }
             }
         }
+
+    private fun applySelectedVoice() {
+        val voiceName = SharedPreferencesManager.getTtsVoice()
+        if (voiceName.isBlank()) return
+        val voice = textToSpeech.voices.orEmpty().firstOrNull {
+            it.name == voiceName && it.locale.language.equals("vi", ignoreCase = true)
+        }
+        if (voice != null) {
+            val result = textToSpeech.setVoice(voice)
+            Log.i(TAG, "TTS setVoice($voiceName): result=$result")
+        } else {
+            Log.w(TAG, "Saved Vietnamese voice is no longer available: $voiceName")
+        }
+    }
 
     fun addNotification(transaction: Transaction) {
         Log.d(TAG, "addNotification: bank=${transaction.bank} amount=${transaction.amount} queueSize=${notificationQueue.size}")

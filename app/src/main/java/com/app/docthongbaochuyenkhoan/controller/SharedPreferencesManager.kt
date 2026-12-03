@@ -10,6 +10,7 @@ object SharedPreferencesManager {
     private const val TTS_ENGINE = "tts_engine"
     private const val TTS_SPEECH_RATE = "tts_speech_rate"
     private const val TTS_PITCH = "tts_pitch"
+    private const val TTS_VOICE = "tts_voice"
     private const val APP_NOTIFICATION_VOLUME = "app_notification_volume"
     private lateinit var appContext: Context
     private lateinit var sharedPreferences: SharedPreferences
@@ -137,6 +138,22 @@ object SharedPreferencesManager {
         saveDataString(TTS_PITCH, pitch.coerceIn(0.5f, 2.0f).toString())
     }
 
+    /** Empty value means use the engine's default Vietnamese voice. */
+    fun getTtsVoice(): String = getDataString(TTS_VOICE, "")
+
+    fun saveTtsVoice(voiceName: String) {
+        saveDataString(TTS_VOICE, voiceName)
+    }
+
+    fun saveTtsSettings(enginePackageName: String, voiceName: String, speechRate: Float, pitch: Float) {
+        sharedPreferences.edit()
+            .putString(TTS_ENGINE, enginePackageName)
+            .putString(TTS_VOICE, voiceName)
+            .putString(TTS_SPEECH_RATE, speechRate.coerceIn(0.5f, 2.0f).toString())
+            .putString(TTS_PITCH, pitch.coerceIn(0.5f, 2.0f).toString())
+            .apply()
+    }
+
     /** Per-app gain for the notification chime and speech; does not change other apps' volume. */
     fun getAppNotificationVolume(): Float =
         getDataString(APP_NOTIFICATION_VOLUME, "1.0").toFloatOrNull()?.coerceIn(0f, 1f) ?: 1f
@@ -165,6 +182,7 @@ object SharedPreferencesManager {
         editor.remove(TTS_ENGINE)
         editor.remove(TTS_SPEECH_RATE)
         editor.remove(TTS_PITCH)
+        editor.remove(TTS_VOICE)
         editor.remove(APP_NOTIFICATION_VOLUME)
 
         editor.commit()
