@@ -15,8 +15,8 @@ android {
         applicationId = "com.app.docthongbaochuyenkhoan"
         minSdk = 24
         targetSdk = 36
-        versionCode = 29
-        versionName = "1.7.7"
+        versionCode = 30
+        versionName = "1.7.8"
         archivesName = "Đọc chuyển khoản miễn phí-v$versionName"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

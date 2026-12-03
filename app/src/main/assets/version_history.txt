@@ -1,3 +1,9 @@
+## v1.7.8 (build 30)
+- Thêm cài đặt tiếng Việt cho từng bộ TTS
+- Sửa lỗi
+
+---
+
 ## v1.7.7 (build 29)
 - Thêm cài đặt giọng đọc trong ứng dụng: chọn bộ TTS, kiểm tra hỗ trợ tiếng Việt, nghe thử, chỉnh tốc độ và cao độ
 - Cải thiện giao diện và trải nghiệm người dùng
