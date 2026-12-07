@@ -1,3 +1,9 @@
+## v1.7.9 (build 31)
+- Sửa lỗi nhận thông báo từ một số ngân hàng
+- Thêm chẩn đoán và gửi log khi báo lỗi
+
+---
+
 ## v1.7.8 (build 30)
 - Thêm cài đặt tiếng Việt cho từng bộ TTS
 - Sửa lỗi
