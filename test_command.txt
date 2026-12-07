@@ -31,9 +31,36 @@ adb shell 'cmd notification post -S bigtext -t "Vietcombank -500,000 VND" vcb_ou
 # ── Số tiền lớn ───────────────────────────────────────────────────────────────
 adb shell 'cmd notification post -S bigtext -t "MB Bank +10,500,000 VND" mb_big "TK:1234567890 +10,500,000VND SD:50,000,000VND"'
 
+# ── Timo: số dư tăng ─────────────────────────────────────────────────────────
+# Lệnh này được gửi từ com.android.shell; cần bật "Tự động nhận dạng thông báo
+# chuyển khoản" và bật Bank Unknown để app nhận, hiện trang chủ và đọc tiền đến.
+# Kỳ vọng: do logic cũ có ưu tiên cao hơn, app nhận 128.151đ (số gần VND/₫),
+# không phải 10.000đ.
+adb shell 'cmd notification post -S bigtext -t "Tin nhắn Timo" timo_balance_change "Số dư tài khoản vừa tăng 10.000 vào 15:05 ngày 03/12/2026. Số dư hiện tại: 128.151 VND. Mô tả: SON CHANH DA chuyển tiền qua MoMo. Số tài khoản: xxxxxxxxx0142. +128.151 ₫. 15:05:44-03/12/2026"'
+
+# ── Timo: fallback tăng/giảm khi không có số tiền VND/₫ ───────────────────────
+# Kỳ vọng: +10.000đ. "10.000" phải đứng ngay sau chữ "tăng".
+adb shell 'cmd notification post -S bigtext -t "Tin nhắn Timo" timo_increase_only "Số dư tài khoản vừa tăng 10.000 lúc 15:05"'
+
+# Kỳ vọng: -25.000đ.
+adb shell 'cmd notification post -S bigtext -t "Tin nhắn Timo" timo_decrease_only "Số dư tài khoản vừa giảm 25.000 lúc 16:00"'
+
+# Kỳ vọng: không đọc/không tạo giao dịch, vì số không đứng ngay sau chữ "tăng".
+adb shell 'cmd notification post -S bigtext -t "Tin nhắn Timo" timo_invalid_increase "Số dư tài khoản vừa tăng lên 10.000 lúc 15:05"'
+
+# ── Sacombank: BigText ───────────────────────────────────────────────────────
+# ADB luôn gửi từ com.android.shell, nên cần bật "Tự động nhận dạng thông báo
+# chuyển khoản". Lệnh xác nhận app đọc được EXTRA_BIG_TEXT; kỳ vọng: +2.000đ.
+adb shell 'cmd notification post -S bigtext -t "Thông báo giao dịch Sacombank" sacombank_in "PS: +2,000 VND. Số dư khả dụng: 128,151 VND"'
+
 # ── Xoá noti ─────────────────────────────────────────────────────────────────
 adb shell cmd notification cancel mb_in
 adb shell cmd notification cancel mb_out
+adb shell cmd notification cancel timo_balance_change
+adb shell cmd notification cancel timo_increase_only
+adb shell cmd notification cancel timo_decrease_only
+adb shell cmd notification cancel timo_invalid_increase
+adb shell cmd notification cancel sacombank_in
 
 # ── Debug log ─────────────────────────────────────────────────────────────────
 adb logcat -s MainActivity

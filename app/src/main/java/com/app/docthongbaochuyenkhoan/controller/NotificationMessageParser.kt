@@ -164,22 +164,8 @@ class NotificationMessageParser {
                 return null
             }
 
-            // Một số thông báo đặt số dư hiện tại sau số tiền giao dịch. Khi có
-            // "vừa tăng/giảm", đây là số tiền giao dịch cần ưu tiên lấy.
-            BALANCE_CHANGE_REGEX.find(str)?.let { match ->
-                val amount = match.groupValues[2]
-                    .replace(".", "")
-                    .replace(",", "")
-                    .toLongOrNull() ?: return null
-                return when (match.groupValues[1].lowercase()) {
-                    "tăng" -> amount
-                    "giảm" -> -amount
-                    else -> null
-                }
-            }
-
             // Bước 2: Tìm vị trí của đơn vị tiền tệ ("VND", "₫", "đ")
-            val matchResult = VND_REGEX.find(str) ?: return null
+            val matchResult = VND_REGEX.find(str) ?: return extractAmountFromBalanceChange(str)
 
             val vndIndex = matchResult.range.first // Lấy vị trí bắt đầu của đơn vị tiền tệ
 
@@ -199,7 +185,8 @@ class NotificationMessageParser {
             val allAmountsInArea = CONTENT_AMOUNT_REGEX.findAll(searchArea).toList()
 
             // Chọn số tiền cuối cùng (gần đơn vị tiền tệ nhất)
-            val lastAmountMatch = allAmountsInArea.lastOrNull() ?: return null
+            val lastAmountMatch = allAmountsInArea.lastOrNull()
+                ?: return extractAmountFromBalanceChange(str)
 
             var amountStr =
                 lastAmountMatch.groupValues[2] // Lấy phần số tiền (không bao gồm dấu +/-)
@@ -209,12 +196,27 @@ class NotificationMessageParser {
             amountStr = amountStr.replace(".", "").replace(",", "")
 
             // Chuyển đổi sang Long, áp dụng dấu
-            val parsedAmount = amountStr.toLongOrNull() ?: return null
+            val parsedAmount = amountStr.toLongOrNull()
+                ?: return extractAmountFromBalanceChange(str)
 
             return when (signStr) {
                 "-" -> -parsedAmount
                 "+" -> parsedAmount // Dấu + không cần thiết cho giá trị dương
                 else -> parsedAmount // Không có dấu, coi là dương
+            }
+        }
+
+        private fun extractAmountFromBalanceChange(str: String): Long? {
+            val match = BALANCE_CHANGE_REGEX.find(str) ?: return null
+            val amount = match.groupValues[2]
+                .replace(".", "")
+                .replace(",", "")
+                .toLongOrNull() ?: return null
+
+            return when (match.groupValues[1].lowercase()) {
+                "tăng" -> amount
+                "giảm" -> -amount
+                else -> null
             }
         }
     }

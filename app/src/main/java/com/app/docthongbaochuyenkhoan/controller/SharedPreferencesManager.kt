@@ -13,6 +13,9 @@ object SharedPreferencesManager {
     private const val TTS_VOICE = "tts_voice"
     private const val APP_NOTIFICATION_VOLUME = "app_notification_volume"
     private const val AUTO_DETECT_TRANSFER_NOTIFICATIONS = "auto_detect_transfer_notifications"
+    private const val DIAGNOSTIC_LOGS = "diagnostic_logs"
+    private const val MAX_DIAGNOSTIC_LOG_ENTRIES = 200
+    private const val DIAGNOSTIC_LOG_WINDOW_MS = 24 * 60 * 60 * 1000L
     private lateinit var appContext: Context
     private lateinit var sharedPreferences: SharedPreferences
     private lateinit var editor: SharedPreferences.Editor
@@ -182,6 +185,40 @@ object SharedPreferencesManager {
         editor.apply()
     }
 
+    @Synchronized
+    fun appendDiagnosticLog(entry: String) {
+        val now = System.currentTimeMillis()
+        val entries = validDiagnosticLogEntries(now).toMutableList()
+        entries += "$now|${entry.replace('\n', ' ').take(500)}"
+        sharedPreferences.edit()
+            .putString(DIAGNOSTIC_LOGS, entries.takeLast(MAX_DIAGNOSTIC_LOG_ENTRIES).joinToString("\n"))
+            .apply()
+    }
+
+    @Synchronized
+    fun getDiagnosticLogs(): String {
+        val entries = validDiagnosticLogEntries(System.currentTimeMillis())
+        sharedPreferences.edit().putString(DIAGNOSTIC_LOGS, entries.joinToString("\n")).apply()
+        return entries.joinToString("\n") { it.substringAfter('|') }
+    }
+
+    fun clearDiagnosticLogs() {
+        sharedPreferences.edit().remove(DIAGNOSTIC_LOGS).apply()
+    }
+
+    private fun validDiagnosticLogEntries(now: Long): List<String> {
+        return getDataString(DIAGNOSTIC_LOGS, "")
+            .lineSequence()
+            .mapNotNull { entry ->
+                val separatorIndex = entry.indexOf('|')
+                if (separatorIndex <= 0) return@mapNotNull null
+
+                val timestamp = entry.substring(0, separatorIndex).toLongOrNull()
+                if (timestamp != null && now - timestamp in 0..DIAGNOSTIC_LOG_WINDOW_MS) entry else null
+            }
+            .toList()
+    }
+
     fun restoreSetting() {
         editor.remove(appContext.getString(R.string.night_mode_enabled))
         editor.remove(appContext.getString(R.string.notification_received_enabled))
@@ -196,6 +233,7 @@ object SharedPreferencesManager {
         editor.remove(TTS_VOICE)
         editor.remove(APP_NOTIFICATION_VOLUME)
         editor.remove(AUTO_DETECT_TRANSFER_NOTIFICATIONS)
+        editor.remove(DIAGNOSTIC_LOGS)
 
         editor.commit()
     }

@@ -137,6 +137,16 @@
         </LinearLayout>
 
         <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnDiagnosticReport"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/btn_outline_blue"
+            android:text="Báo lỗi kèm chẩn đoán"
+            android:textAllCaps="false"
+            android:textColor="@color/button_primary" />
+
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnClose"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

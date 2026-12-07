@@ -877,6 +877,12 @@ class SettingDialogFragment : DialogFragment() {
                 dialog.dismiss() // Đóng dialog sau khi click
             }
 
+            bindingDialogContactInfo.btnDiagnosticReport.setOnClickListener {
+                dialog.dismiss()
+                DiagnosticDialogFragment.newInstance()
+                    .show(parentFragmentManager, "DiagnosticDialogFragment")
+            }
+
             bindingDialogContactInfo.iBtnClose.setOnClickListener{
                 dialog.dismiss()
             }
@@ -886,6 +892,7 @@ class SettingDialogFragment : DialogFragment() {
             }
 
             bindingDialogContactInfo.btnZalo.addClickAnimation()
+            bindingDialogContactInfo.btnDiagnosticReport.addClickAnimation()
             bindingDialogContactInfo.iBtnClose.addClickAnimation()
             bindingDialogContactInfo.btnClose.addClickAnimation()
         }

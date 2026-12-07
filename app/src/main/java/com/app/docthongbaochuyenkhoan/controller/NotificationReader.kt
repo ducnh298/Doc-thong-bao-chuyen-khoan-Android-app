@@ -12,6 +12,7 @@ import android.util.Log
 import com.app.docthongbaochuyenkhoan.R
 import com.app.docthongbaochuyenkhoan.model.Transaction
 import com.app.docthongbaochuyenkhoan.utils.AppUtils
+import com.app.docthongbaochuyenkhoan.utils.DiagnosticLogger
 import com.app.docthongbaochuyenkhoan.utils.MediaPlayerUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -94,19 +95,23 @@ class NotificationReader(private var context: Context) {
                 Log.i(TAG, "TTS ready with $engineLabel (Vietnamese supported)")
             } else {
                 Log.w(TAG, "Vietnamese not available on $engineLabel (langResult=$langResult)")
+                DiagnosticLogger.warning(TAG, "TTS không hỗ trợ tiếng Việt (mã=$langResult)")
                 if (!isFallback && SharedPreferencesManager.getTtsEngine().isNotBlank()) {
                     fallbackToSystemDefault()
                 } else {
                     Log.e(TAG, "Selected TTS engine does not support Vietnamese")
+                    DiagnosticLogger.error(TAG, "Bộ TTS đã chọn không hỗ trợ tiếng Việt")
                     isSuccessFullyInit = true
                 }
             }
         } else {
             if (!isFallback && SharedPreferencesManager.getTtsEngine().isNotBlank()) {
                 Log.w(TAG, "Selected TTS engine unavailable, falling back to system default")
+                DiagnosticLogger.warning(TAG, "Bộ TTS đã chọn không khả dụng, dùng bộ mặc định")
                 fallbackToSystemDefault()
             } else {
                 Log.e(TAG, "System TTS engine failed to initialize")
+                DiagnosticLogger.error(TAG, "Không thể khởi tạo bộ TTS mặc định")
                 isSuccessFullyInit = true
             }
         }
@@ -190,7 +195,10 @@ class NotificationReader(private var context: Context) {
                 val ready = withTimeoutOrNull(10_000) {
                     while (!isSuccessFullyInit) delay(100.milliseconds)
                 }
-                if (ready == null) Log.e(TAG, "TTS init timeout after 10s, proceeding without TTS")
+                if (ready == null) {
+                    Log.e(TAG, "TTS init timeout after 10s, proceeding without TTS")
+                    DiagnosticLogger.error(TAG, "TTS khởi tạo quá 10 giây")
+                }
 
                 var msg = notificationQueue.poll()
                 while (msg != null) {
@@ -211,12 +219,18 @@ class NotificationReader(private var context: Context) {
 
     private fun readNotification(notification: String?) {
         Log.d(TAG, "readNotification: \"$notification\"")
+        DiagnosticLogger.info(TAG, "Bắt đầu đọc thông báo")
         makeVibration()
         val params = Bundle().apply {
             putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, SharedPreferencesManager.getAppNotificationVolume())
         }
-        MediaPlayerUtils.playMedia(context, notificationSoundUri) {
-            textToSpeech.speak(notification, TextToSpeech.QUEUE_FLUSH, params, null)
+        // TTS không phụ thuộc vào callback hoàn tất nhạc chuông. Một số máy không gọi callback
+        // này ổn định khiến giao dịch vẫn được lưu nhưng không có lời đọc.
+        MediaPlayerUtils.playMedia(context, notificationSoundUri)
+        val result = textToSpeech.speak(notification, TextToSpeech.QUEUE_FLUSH, params, null)
+        if (result != TextToSpeech.SUCCESS) {
+            Log.e(TAG, "TTS speak request failed: $result")
+            DiagnosticLogger.error(TAG, "TTS từ chối yêu cầu đọc (mã=$result)")
         }
     }
 

@@ -1,9 +1,10 @@
 package com.app.docthongbaochuyenkhoan
 
-import org.junit.Test
-
-import org.junit.Assert.*
 import com.app.docthongbaochuyenkhoan.controller.NotificationMessageParser
+import com.app.docthongbaochuyenkhoan.model.Bank
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
 
 /**
  * Example local unit test, which will execute on the development machine (host).
@@ -12,12 +13,7 @@ import com.app.docthongbaochuyenkhoan.controller.NotificationMessageParser
  */
 class ExampleUnitTest {
     @Test
-    fun addition_isCorrect() {
-        assertEquals(4, 2 + 2)
-    }
-
-    @Test
-    fun balanceChangeNotification_usesTheTransactionAmountInsteadOfCurrentBalance() {
+    fun legacyCurrencyExtraction_hasPriorityOverBalanceChangePhrase() {
         val content = """
                 Số dư tài khoản vừa tăng 10.000 vào 15:05 ngày 03/12/2026
 
@@ -31,30 +27,55 @@ class ExampleUnitTest {
 
                 15:05:44-03/12/2026
             """.trimIndent()
-        val method = NotificationMessageParser.Companion::class.java
-            .getDeclaredMethod("extractAmountFromContent", String::class.java)
-            .apply { isAccessible = true }
-
-        assertEquals(10_000L, method.invoke(NotificationMessageParser.Companion, content))
+        assertEquals(128_151L, parse(content).amount)
     }
 
     @Test
     fun balanceDecreaseNotification_returnsNegativeTransactionAmount() {
-        val content = "Số dư tài khoản vừa giảm 25.000 lúc 16:00. Số dư hiện tại: 103.151 VND"
-        val method = NotificationMessageParser.Companion::class.java
-            .getDeclaredMethod("extractAmountFromContent", String::class.java)
-            .apply { isAccessible = true }
+        val content = "Số dư tài khoản vừa giảm 25.000 lúc 16:00"
 
-        assertEquals(-25_000L, method.invoke(NotificationMessageParser.Companion, content))
+        assertEquals(-25_000L, parse(content).amount)
     }
 
     @Test
     fun notificationWithoutBalanceChangePhrase_keepsExistingAmountExtraction() {
         val content = "Số dư hiện tại: 128.151 VND"
-        val method = NotificationMessageParser.Companion::class.java
-            .getDeclaredMethod("extractAmountFromContent", String::class.java)
-            .apply { isAccessible = true }
 
-        assertEquals(128_151L, method.invoke(NotificationMessageParser.Companion, content))
+        assertEquals(128_151L, parse(content).amount)
     }
+
+    @Test
+    fun balanceChangePhrase_isUsedWhenLegacyCurrencyExtractionCannotFindAnAmount() {
+        val content = "Số dư tài khoản vừa tăng 10.000 lúc 15:05"
+
+        assertEquals(10_000L, parse(content).amount)
+    }
+
+    @Test
+    fun balanceChangePhrase_requiresAmountImmediatelyAfterIncreaseOrDecrease() {
+        val content = "Số dư tài khoản vừa tăng lên 10.000 lúc 15:05"
+
+        assertNull(parseOrNull(content))
+    }
+
+    @Test
+    fun sacombankBalanceNotification_extractsIncomingAmount() {
+        val transaction = NotificationMessageParser.extractTransactionFromRawNotificationMessage(
+            packageName = "com.sacombank.ewallet",
+            title = "Thông báo giao dịch",
+            content = "PS: +2,000 VND. Số dư khả dụng: 128,151 VND"
+        )
+
+        assertEquals(Bank.SACOMBANK, transaction?.bank)
+        assertEquals(2_000L, transaction?.amount)
+    }
+
+    private fun parse(content: String) = requireNotNull(parseOrNull(content))
+
+    private fun parseOrNull(content: String) =
+        NotificationMessageParser.extractTransactionFromRawNotificationMessage(
+            packageName = "com.android.shell",
+            title = "Tin nhắn Timo",
+            content = content
+        )
 }
