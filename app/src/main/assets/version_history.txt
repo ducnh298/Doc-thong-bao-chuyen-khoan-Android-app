@@ -1,3 +1,8 @@
+## v1.7.10 (build 32)
+- Sửa lỗi nhận thông báo từ một số ngân hàng
+
+---
+
 ## v1.7.9 (build 31)
 - Sửa lỗi nhận thông báo từ một số ngân hàng
 - Thêm chẩn đoán và gửi log khi báo lỗi
