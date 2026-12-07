@@ -72,35 +72,53 @@ class MyNotificationListenerService : NotificationListenerService() {
             extras.getCharSequence(Notification.EXTRA_TITLE),
             extras.getCharSequence(Notification.EXTRA_TITLE_BIG)
         ).firstOrNull { it.isNotBlank() }?.toString()
-        val content = listOfNotNull(
-            extras.getCharSequence(Notification.EXTRA_BIG_TEXT),
+        val allContentCandidates = listOfNotNull(
             extras.getCharSequence(Notification.EXTRA_TEXT),
+            extras.getCharSequence(Notification.EXTRA_BIG_TEXT),
             extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.joinToString("\n")
-        ).firstOrNull { it.isNotBlank() }?.toString()
+        ).map { it.toString() }.filter { it.isNotBlank() }.distinct()
+        val contentCandidates = if (detectedBank != Bank.UNKNOWN) {
+            // Ưu tiên TEXT như logic cũ, sau đó thử BIG_TEXT và TEXT_LINES nếu chưa tách được.
+            allContentCandidates
+        } else {
+            // Giữ hành vi cũ cho app chưa nhận diện: ưu tiên TEXT để hạn chế nhận nhầm.
+            listOfNotNull(
+                extras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
+                extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString(),
+                extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.joinToString("\n")
+            ).firstOrNull { it.isNotBlank() }?.let(::listOf).orEmpty()
+        }
 
-        if (packageName.isBlank() || title.isNullOrBlank() || content.isNullOrBlank()) {
+        if (packageName.isBlank() || title.isNullOrBlank() || contentCandidates.isEmpty()) {
             if (detectedBank != Bank.UNKNOWN) {
                 DiagnosticLogger.warning(TAG, "Bỏ qua $packageName: thiếu tiêu đề hoặc nội dung notification")
             }
             return
         }
 
+        if (contentCandidates.all(::isSensitiveContentHidden)) {
+            DiagnosticLogger.warning(
+                TAG,
+                "$packageName: tất cả nội dung notification đều bị ẩn vì nhạy cảm"
+            )
+        }
+
         Log.d(TAG, "onNotificationPosted pkg=$packageName")
         if (detectedBank != Bank.UNKNOWN) {
             DiagnosticLogger.info(
-                TAG,
-                "Nhận notification: $packageName | Tiêu đề: $title | Nội dung: $content"
+                TAG, "Nhận notification: $packageName | Tiêu đề: $title | " +
+                        "Nội dung: ${contentCandidates.joinToString(" | ")}"
             )
         }
         coroutineScope.launch {
-            processNotification(packageName, title, content)
+            processNotification(packageName, title, contentCandidates)
         }
     }
 
     private fun processNotification(
         packageName: String,
         title: String,
-        content: String
+        contentCandidates: List<String>
     ) {
         try {
             val detectedBank = Bank.fromPackageName(packageName)
@@ -112,18 +130,22 @@ class MyNotificationListenerService : NotificationListenerService() {
                 return
             }
 
-            val transaction: Transaction? =
-                NotificationMessageParser.extractTransactionFromRawNotificationMessage(
-                    packageName,
-                    title,
-                    content
-                )
+            val parsedTransaction = contentCandidates.asSequence()
+                .mapNotNull { content ->
+                    NotificationMessageParser.extractTransactionFromRawNotificationMessage(
+                        packageName,
+                        title,
+                        content
+                    )?.let { transaction -> transaction to content }
+                }
+                .firstOrNull()
 
-            if (transaction != null) {
+            if (parsedTransaction != null) {
+                val (transaction, parsedContent) = parsedTransaction
                 Log.i(TAG, "Transaction parsed: bank=${transaction.bank} amount=${transaction.amount}")
                 DiagnosticLogger.info(
                     TAG,
-                    "Đã tách giao dịch: ${transaction.bank}, ${transaction.amount} | Nội dung: $content"
+                    "Đã tách giao dịch: ${transaction.bank}, ${transaction.amount} | Nội dung: $parsedContent"
                 )
 
                 val isBankEnabled = SharedPreferencesManager.isBankEnabled(transaction.bank)
@@ -183,6 +205,11 @@ class MyNotificationListenerService : NotificationListenerService() {
 
     companion object {
         private const val TAG = "NotifService"
+        private const val SENSITIVE_CONTENT_HIDDEN_TEXT = "đã ẩn nội dung thông báo nhạy cảm"
+
+        private fun isSensitiveContentHidden(content: String): Boolean =
+            content.contains(SENSITIVE_CONTENT_HIDDEN_TEXT, ignoreCase = true)
+
         var instance: MyNotificationListenerService? = null
         var isNotificationListenerEnabled: Boolean = true
         var isNotificationReceivedEnabled: Boolean = true
