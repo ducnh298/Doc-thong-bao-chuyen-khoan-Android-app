@@ -34,7 +34,7 @@ class MainViewModel(private val dao: TransactionDao) : ViewModel() {
     init {
         viewModelScope.launch {
             TransactionFlowManager.transactionFlow.collect { transaction ->
-                if (_selectedDay.value == today) {
+                if (_selectedDay.value == today && _transactions.value.none { it.id == transaction.id }) {
                     _transactions.value = listOf(transaction) + _transactions.value
                 }
             }

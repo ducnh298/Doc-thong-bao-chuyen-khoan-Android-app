@@ -12,7 +12,7 @@ import com.app.docthongbaochuyenkhoan.model.Transaction
 @Dao
 interface TransactionDao {
     @Insert
-    fun insert(transaction: Transaction)
+    fun insert(transaction: Transaction): Long
 
     @Insert
     fun insertAll(transactions: List<Transaction>)

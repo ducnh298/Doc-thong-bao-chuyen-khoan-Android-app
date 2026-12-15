@@ -14,6 +14,7 @@ import com.app.docthongbaochuyenkhoan.model.Transaction
 import com.app.docthongbaochuyenkhoan.model.database.AppDatabase
 import com.app.docthongbaochuyenkhoan.model.database.TransactionDao
 import com.app.docthongbaochuyenkhoan.utils.DiagnosticLogger
+import com.app.docthongbaochuyenkhoan.utils.NotificationDeduplicator
 import android.util.Log
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +33,7 @@ class MyNotificationListenerService : NotificationListenerService() {
         DiagnosticLogger.error(TAG, "Coroutine lỗi: ${throwable.javaClass.simpleName}")
     }
     private val coroutineScope = CoroutineScope(Dispatchers.IO + job + exceptionHandler)
+    private val notificationDeduplicator = NotificationDeduplicator()
 
     override fun onCreate() {
         super.onCreate()
@@ -61,6 +63,7 @@ class MyNotificationListenerService : NotificationListenerService() {
 
         // Đọc dữ liệu ngay trước khi launch coroutine — sbn có thể bị recycle sau callback
         val packageName = sbn.packageName ?: return
+        val notificationKey = sbn.key
         val detectedBank = Bank.fromPackageName(packageName)
         val extras = sbn.notification?.extras ?: run {
             if (detectedBank != Bank.UNKNOWN) {
@@ -111,11 +114,12 @@ class MyNotificationListenerService : NotificationListenerService() {
             )
         }
         coroutineScope.launch {
-            processNotification(packageName, title, contentCandidates)
+            processNotification(notificationKey, packageName, title, contentCandidates)
         }
     }
 
     private fun processNotification(
+        notificationKey: String,
         packageName: String,
         title: String,
         contentCandidates: List<String>
@@ -142,6 +146,12 @@ class MyNotificationListenerService : NotificationListenerService() {
 
             if (parsedTransaction != null) {
                 val (transaction, parsedContent) = parsedTransaction
+                val eventKey = "$notificationKey|${transaction.amount}|${parsedContent.hashCode()}"
+                if (notificationDeduplicator.isDuplicate(eventKey)) {
+                    DiagnosticLogger.warning(TAG, "Bỏ qua notification trùng từ $packageName")
+                    return
+                }
+
                 Log.i(TAG, "Transaction parsed: bank=${transaction.bank} amount=${transaction.amount}")
                 DiagnosticLogger.info(
                     TAG,
@@ -157,9 +167,9 @@ class MyNotificationListenerService : NotificationListenerService() {
                     return
                 }
 
-                TransactionFlowManager.emitTransaction(transaction)
                 coroutineScope.launch {
-                    transactionDao.insert(transaction)
+                    val transactionId = transactionDao.insert(transaction).toInt()
+                    TransactionFlowManager.emitTransaction(transaction.copy(id = transactionId))
                     Log.d(TAG, "Transaction saved to DB")
                     val shouldRead = (transaction.amount > 0 && isNotificationReceivedEnabled) ||
                             (transaction.amount < 0 && isNotificationSentEnabled)

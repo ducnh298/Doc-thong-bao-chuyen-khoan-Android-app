@@ -2,6 +2,7 @@ package com.app.docthongbaochuyenkhoan
 
 import com.app.docthongbaochuyenkhoan.controller.NotificationMessageParser
 import com.app.docthongbaochuyenkhoan.model.Bank
+import com.app.docthongbaochuyenkhoan.utils.NotificationDeduplicator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -68,6 +69,19 @@ class ExampleUnitTest {
 
         assertEquals(Bank.SACOMBANK, transaction?.bank)
         assertEquals(2_000L, transaction?.amount)
+    }
+
+    @Test
+    fun notificationDeduplicator_skipsOnlyRepeatedNotificationEventWithinRetentionWindow() {
+        var currentTime = 1_000L
+        val deduplicator = NotificationDeduplicator(retentionMs = 5_000L) { currentTime }
+
+        assertEquals(false, deduplicator.isDuplicate("same-notification"))
+        assertEquals(true, deduplicator.isDuplicate("same-notification"))
+        assertEquals(false, deduplicator.isDuplicate("different-notification"))
+
+        currentTime += 5_001L
+        assertEquals(false, deduplicator.isDuplicate("same-notification"))
     }
 
     private fun parse(content: String) = requireNotNull(parseOrNull(content))
