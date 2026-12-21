@@ -1,3 +1,8 @@
+## v1.7.11 (build 33)
+- Sửa lỗi giao dịch bị lưu và hiển thị trùng lặp
+
+---
+
 ## v1.7.10 (build 32)
 - Sửa lỗi nhận thông báo từ một số ngân hàng
 
